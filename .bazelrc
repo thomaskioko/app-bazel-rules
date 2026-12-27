@@ -4,3 +4,4 @@ common --java_runtime_version=remotejdk_21
 common --tool_java_runtime_version=remotejdk_21
 common:ci --lockfile_mode=error
 common:ci --color=no
+build:ci --strategy=KotlinNativeLink=sandboxed
