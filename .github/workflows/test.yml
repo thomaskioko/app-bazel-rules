@@ -31,6 +31,8 @@ jobs:
         run: bazel mod deps --config=ci
       - name: Build with the pinned compiler
         run: bazel test --config=ci //:compiler_test
+      - name: Test the BUILD file generators
+        run: bazel test --config=ci //bazel/tools/...
 
   fixtures:
     runs-on: macos-26
@@ -58,3 +60,5 @@ jobs:
           bazel build --config=ci -c opt \
             //bazel/rules/tests/fixtures/framework:FixtureFramework_ios_simulator_arm64 \
             //bazel/rules/tests/fixtures/framework:FixtureFramework_ios_arm64
+      - name: Test Gradle model export with fixture values
+        run: python3 -B bazel/tools/export_gradle_model_test.py

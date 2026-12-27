@@ -1,0 +1,17 @@
+[versions]
+java-target = "21"
+java-toolchain = "21"
+android-compile = "37"
+android-min = "29"
+android-target = "37"
+agp = "9.5.3"
+desugar = "2.1.5"
+ktlint = "1.4.0"
+app-gradle-plugins = "0.9.1"
+kotlin = "2.4.21"
+spotless = "8.10.4"
+
+[plugins]
+multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+app-kmp = { id = "io.github.thomaskioko.gradle.plugins.multiplatform", version.ref = "app-gradle-plugins" }
