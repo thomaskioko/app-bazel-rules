@@ -12,7 +12,7 @@ from package_release import package, pin
 
 def prepare(root, archive, version, digest):
     # The consumer owns its toolchain, Maven pins and compiler plugin targets.
-    for name in (".bazelrc", ".bazelversion", "bazel/downloader.cfg", "bazel/maven_lock.json"):
+    for name in (".bazelrc", ".bazelversion", "bazel/downloader.cfg", "bazel/BUILD.bazel", "bazel/maven_lock.json"):
         (root / name).parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(name, root / name)
     shutil.copytree("bazel/rules/plugins", root / "bazel/rules/plugins")

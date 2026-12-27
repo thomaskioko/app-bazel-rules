@@ -27,7 +27,7 @@ The workflow accepts `v0.0.x` only. The maintainer will decide when to open the 
    To roll back, restore the previous pin in the app.
 
 Retry a failed upload from the failed job. The workflow can finish an existing draft.
-It refuses to replace a published release. Never move a tag after publishing.
+It refuses to replace a published release or publish a patch older than a released version. Never move a tag after publishing.
 
 For a local rehearsal on macOS, run `python3 -B scripts/package_release_test.py`
 and `python3 -B scripts/test_consumer.py` from a clean checkout.
