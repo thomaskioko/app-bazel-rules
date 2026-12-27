@@ -47,3 +47,39 @@ Load `swift_package_library`, `swift_package_test` and `swift_package_test_bundl
 `//ios:test_runner` by default. Pass `runner` to select another `ios_xctestrun_runner`.
 The Swift fixture imports the sample Kotlin framework and checks resource bundles,
 snapshot data and the combined test bundle without an application checkout.
+
+## Generate BUILD files in an app
+
+Keep the project paths and framework labels in the app's `bazel/app.json`.
+
+```json
+{
+  "root_projects": [":shared"],
+  "swift": {
+    "packages": "ios/Packages",
+    "stand_in_name": "AppDependencies",
+    "frameworks": {"Shared": "//ios:Shared"}
+  }
+}
+```
+
+Add a Swift `scheme` path and `snapshot_bundle` name for a snapshot suite. Use `runner`
+to override the default test runner. Enable `sentry` to generate the Sentry archive pin.
+Each generator reads only its own settings. Use `--root-project` once per Gradle root
+to override the list. Keep the app's plugin declarations in `bazel/rules/plugins/BUILD.bazel`.
+The generated files load local forwarding files at `//bazel/rules/kmp:defs.bzl`,
+`//bazel/rules/swift:defs.bzl` and `//bazel/rules/codegen:build_config.bzl`.
+
+From the app checkout, point `RULES` at the unpacked release or a local clone.
+
+```sh
+./gradlew -I "$RULES/bazel/tools/export_gradle_model.init.gradle" bazelModel \
+  -Papp.enableIos=true -Papp.debugOnly=false -Dorg.gradle.isolated-projects=false \
+  --no-configuration-cache --console=plain
+python3 "$RULES/bazel/tools/generate_build_files.py" --check
+python3 "$RULES/bazel/tools/generate_swift_build_files.py" --check
+```
+
+Omit `--check` to write the files. Use `--resolve` on macOS to refresh Swift pins.
+Run `bazel test --config=ci //bazel/tools/...` in this repository for generator tests.
+Run `python3 -B bazel/tools/export_gradle_model_test.py` for the Gradle integration test.
