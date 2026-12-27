@@ -21,7 +21,8 @@ tag private to the root with `dev_dependency = True`.
 ## Releases
 
 The rules and generators ship together in a versioned GitHub release archive with a SHA-256
-checksum. Consumers pin a published release. The compiler fork has its own release cycle.
+checksum. Copy the module pin from the [release notes](https://github.com/thomaskioko/app-bazel-rules/releases).
+See the [changelog](CHANGELOG.md) and [patch release guide](RELEASING.md). The compiler fork has its own release cycle.
 
 ## Kotlin and code generation
 
