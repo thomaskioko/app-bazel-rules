@@ -502,8 +502,8 @@ def main(arguments=None):
         checksum = resolve(root, app, options.swift, remotes) if options.resolve else None
         files = outputs(root, app, models, remotes, checksum)
         changed = write_outputs(root, files, options.check)
-        problems = pin_problems(root, remotes)
-        if not options.resolve and not problems:
+        problems = pin_problems(root, remotes) if remotes else []
+        if remotes and not options.resolve and not problems:
             problems = lock_problems(root)
     except GenerateError as error:
         print(error, file=sys.stderr)

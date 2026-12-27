@@ -198,6 +198,20 @@ class GenerateSwiftBuildFilesTest(unittest.TestCase):
         result = self.generate("--check")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_should_check_a_local_package_without_swiftpm_or_bazel_pins(self):
+        (self.root / "bazel/app.json").write_text(json.dumps({"swift": {"packages": "local", "stand_in_name": "Demo"}}))
+        (self.root / "local").mkdir()
+        (self.root / "ios/Packages/Zeta").rename(self.root / "local/Zeta")
+        self.git("add", "local")
+        (self.root / "bazel/spm/Package.resolved").unlink()
+        (self.root / "MODULE.bazel.lock").unlink()
+
+        self.generate_full()
+        result = self.generate("--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / "local/Zeta/BUILD.bazel").exists())
+        self.assertFalse((self.root / "bazel/spm/Package.resolved").exists())
+
     def test_should_skip_optional_outputs_given_no_sentry_or_snapshot_scheme(self):
         def remove_sentry(model):
             model["dependencies"] = [dep for dep in model["dependencies"] if "sentry-cocoa" not in json.dumps(dep)]
