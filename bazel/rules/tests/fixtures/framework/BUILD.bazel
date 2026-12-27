@@ -13,6 +13,7 @@ kmp_module(
 
 kmp_framework(
     name = "FixtureFramework",
+    visibility = ["//bazel/rules/tests/fixtures/swift:__pkg__"],
     module = "framework",
     static = True,
     bundle_id = FIXTURE_BUNDLE_ID,
