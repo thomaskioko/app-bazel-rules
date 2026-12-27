@@ -20,6 +20,10 @@ def prepare(root, archive, version, digest):
     module = module.replace('module(name = "app_bazel_rules")', 'module(name = "consumer")\n' + pin(version, digest, archive.resolve().as_uri()))
     module = module.replace('use_repo_rule("//bazel/rules/', 'use_repo_rule("@app_bazel_rules//bazel/rules/')
     (root / "MODULE.bazel").write_text(module)
+    android = Path("bazel/android/tests")
+    shutil.copytree(android, root / android)
+    for path in (root / android / "BUILD.bazel", root / android / "tests.bzl"):
+        path.write_text(path.read_text().replace('load("//bazel/rules/', 'load("@app_bazel_rules//bazel/rules/'))
     fixtures = Path("bazel/rules/tests/fixtures")
     for name in ("plain/base", "framework", "swift"):
         shutil.copytree(fixtures / name, root / fixtures / name)
@@ -30,16 +34,17 @@ def prepare(root, archive, version, digest):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag")
+    parser.add_argument("--android", action="store_true", help="build the instrumentation APK instead of Apple targets")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
         prepare(root, *package(Path("dist"), args.tag))
+        targets = ["--config=android", "//bazel/android/tests:all"] if args.android else [
+            "//bazel/rules/tests/fixtures/framework:header_test",
+            "//bazel/rules/tests/fixtures/swift:build_test",
+        ]
         try:
-            subprocess.run([
-                "bazel", "test", "--config=ci", "--lockfile_mode=update",
-                "//bazel/rules/tests/fixtures/framework:header_test",
-                "//bazel/rules/tests/fixtures/swift:build_test",
-            ], cwd=root, check=True)
+            subprocess.run(["bazel", "test", "--config=ci", "--lockfile_mode=update", *targets], cwd=root, check=True)
         finally:
             subprocess.run(["bazel", "clean", "--expunge"], cwd=root, check=True)
 

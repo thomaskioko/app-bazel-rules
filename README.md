@@ -1,6 +1,6 @@
 # App Bazel Rules
 
-Build Kotlin Multiplatform frameworks and Swift packages with the same conventions across apps.
+Build Kotlin Multiplatform frameworks, Android libraries and Swift packages with the same conventions across apps.
 This repository owns the macros, their fixture builds and the tools that generate BUILD files.
 [rules_kmp](https://github.com/thomaskioko/rules_kmp) owns the compiler and toolchains.
 
@@ -85,3 +85,60 @@ python3 "$RULES/bazel/tools/generate_swift_build_files.py" --check
 Omit `--check` to write the files. Use `--resolve` on macOS to refresh Swift pins.
 Run `bazel test --config=ci //bazel/tools/...` in this repository for generator tests.
 Run `python3 -B bazel/tools/export_gradle_model_test.py` for the Gradle integration test.
+
+## Android
+
+The Android build uses Java 21, platform 37.0 and build tools 36.1.0.
+Set `ANDROID_HOME`. The root selects the Android SDK and Go toolchain as shown
+in [MODULE.bazel](MODULE.bazel) and supplies the `android` configuration from
+[.bazelrc](.bazelrc). Run the standalone tests or build the fixture from the archive.
+
+```sh
+bazel test --config=ci --config=android //bazel/android/tests:all
+python3 -B scripts/test_consumer.py --android
+```
+
+Load `ANDROID_JAR` and `android_benchmark_apk` from
+`@app_bazel_rules//bazel/rules/android:defs.bzl`.
+Use `android_maven = use_repo_rule("@app_bazel_rules//bazel/tools:android_maven.bzl", "android_maven")`
+in the root. Pass the benchmark and application locks separately to `android_maven`
+as `@android_maven` and `@android_app_maven`. The app owns both classpaths.
+
+For the generators, forward the Android symbols at `//bazel/rules/android:defs.bzl`.
+Forward `LANGUAGE_VERSION` from the shared KMP `defs.bzl` at
+`//bazel/rules/kmp:conventions.bzl` and alias `//bazel/rules/codegen/moko:generator`
+to the target of the same name in `@app_bazel_rules`.
+Add an `android` object to `bazel/app.json` and list the test-tags project in
+`root_projects` so the Kotlin generator produces its Android library.
+
+```json
+{
+  "android": {
+    "test_tags_project": ":shared:ids",
+    "app_config_project": ":shared:config",
+    "module_prefix": "sample",
+    "namespace_prefix": "com.example.sample",
+    "profile_resources": {":app": ["res/drawable/launcher.xml"]},
+    "version_name_suffix": "-debug"
+  }
+}
+```
+
+From the app root, set `RULES` to the extracted release. These commands use the
+`:benchmark` test variant and `:app` non-minified release model.
+
+```sh
+./gradlew -I "$RULES/bazel/tools/export_android_benchmark_model.init.gradle" :benchmark:bazelBenchmarkModel \
+  -Papp.debugOnly=false -Dorg.gradle.isolated-projects=false --no-configuration-cache --console=plain
+./gradlew -I "$RULES/bazel/tools/export_android_app_model.init.gradle" :app:bazelAndroidAppModel \
+  -Papp.debugOnly=false -Dorg.gradle.isolated-projects=false --no-configuration-cache --console=plain
+python3 "$RULES/bazel/tools/generate_android_benchmark.py" --check
+python3 "$RULES/bazel/tools/generate_android_app.py" --check --report
+bazel build --config=android //bazel/android/app:dependencies //benchmark:benchmark
+python3 "$RULES/bazel/tools/check_android_codegen.py" --generate
+```
+
+The full profile app is an integration target for consumers following this layout.
+The consumer owns `version.txt`, `compose-stability.conf`, its profile manifest and
+BuildConfig, and the Kotlin fork patch for Compose compiler inputs and Metro classpaths.
+The standalone instrumentation fixture works without that patch.

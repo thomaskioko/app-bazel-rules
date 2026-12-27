@@ -1,0 +1,41 @@
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@rules_kmp//kotlin:defs.bzl", "kmp_jvm_library")
+load("//bazel/rules/android:defs.bzl", "ANDROID_JAR", "android_benchmark_apk")
+load(":tests.bzl", "android_test_suite")
+
+kmp_jvm_library(
+    name = "tags",
+    srcs = {
+        "Platform.android.kt": "androidMain",
+        "TestTags.kt": "commonMain",
+    },
+    android_jar = ANDROID_JAR,
+    fragments = ["commonMain", "androidMain"],
+    module_name = "fixture.tags",
+    refines = ["androidMain:commonMain"],
+)
+
+kmp_jvm_library(
+    name = "consumer",
+    testonly = True,
+    srcs = {"SmokeTest.kt": "androidMain"},
+    android_jar = ANDROID_JAR,
+    fragments = ["androidMain"],
+    module_name = "fixture.benchmark",
+    deps = [":tags"],
+)
+
+android_benchmark_apk(
+    name = "benchmark",
+    srcs = ["SmokeTest.kt"],
+    custom_package = "fixture.benchmark",
+    manifest = "AndroidManifest.xml",
+    deps = [":tags"],
+)
+
+build_test(
+    name = "build_apk_test",
+    targets = [":benchmark"],
+)
+
+android_test_suite(name = "analysis_tests")

@@ -1,0 +1,70 @@
+// Read the artifact files selected for the test APK. Resolving Maven POMs again
+// can select a different Android variant or miss Kotlin platform substitutions.
+import groovy.json.JsonOutput
+import java.security.MessageDigest
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+
+allprojects { project ->
+    if (project.path != ':benchmark') return
+    project.plugins.withId('com.android.test') {
+        def components = project.androidComponents
+        components.onVariants(components.selector().withName('nonMinifiedRelease')) { variant ->
+            project.tasks.register('bazelBenchmarkModel') {
+                doLast {
+                    def runtime = variant.runtimeConfiguration.incoming
+                    def graph = runtime.resolutionResult.allComponents.collectEntries { [(it.id): it] }
+                    def projects = graph.keySet()
+                        .findAll { it instanceof ProjectComponentIdentifier && it.projectPath != project.path }
+                        .collect { it.projectPath }.sort()
+                    def external = runtime.artifactView {
+                        componentFilter { it instanceof ModuleComponentIdentifier }
+                    }
+                    def files = external.artifacts.artifacts
+                    def labels = files.collectEntries { artifact ->
+                        def id = artifact.id.componentIdentifier
+                        [(id): (id.group + '_' + id.module).replaceAll(/[-.+]/, '_')]
+                    }
+                    // AARs need the real dependency edges for desugaring. KMP metadata
+                    // components forward to their selected platform-specific artifacts.
+                    def dependencies
+                    dependencies = { component ->
+                        component.dependencies.findAll {
+                            it instanceof ResolvedDependencyResult && !it.constraint && it.selected.id instanceof ModuleComponentIdentifier
+                        }.collectMany {
+                            def target = it.selected
+                            labels[target.id] ? [labels[target.id]] : dependencies(target)
+                        }.unique().sort()
+                    }
+                    def artifacts = files.collect { artifact ->
+                        def id = artifact.id.componentIdentifier
+                        [
+                            group: id.group,
+                            module: id.module,
+                            version: id.version,
+                            extension: artifact.file.name.tokenize('.').last(),
+                            deps: dependencies(graph[id]),
+                            sha256: MessageDigest.getInstance('SHA-256').digest(artifact.file.bytes).encodeHex().toString(),
+                        ]
+                    }.sort { a, b -> a.group <=> b.group ?: a.module <=> b.module }
+                    def model = [
+                        package: variant.applicationId.get(),
+                        min_sdk: variant.minSdk.apiLevel,
+                        target_sdk: variant.targetSdk.apiLevel,
+                        runner: variant.instrumentationRunner.get(),
+                        // AGP's variant arguments include the path of the built app APK.
+                        runner_arguments: project.android.defaultConfig.testInstrumentationRunnerArguments,
+                        desugaring: project.android.compileOptions.coreLibraryDesugaringEnabled,
+                        projects: projects,
+                        dependencies: dependencies(runtime.resolutionResult.rootComponent.get()),
+                        artifacts: artifacts,
+                    ]
+                    def output = project.rootProject.layout.buildDirectory.file('bazel/model/benchmark/android.json').get().asFile
+                    output.parentFile.mkdirs()
+                    output.text = JsonOutput.prettyPrint(JsonOutput.toJson(model))
+                }
+            }
+        }
+    }
+}

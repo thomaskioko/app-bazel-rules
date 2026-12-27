@@ -173,7 +173,11 @@ def _kmp_module_impl(
     fragment_srcs = {}
     for fragment, files in grouped.groups.items():
         group = "%s_%s" % (name, fragment)
-        native.filegroup(name = group, srcs = files)
+        native.filegroup(
+            name = group,
+            srcs = files,
+            visibility = ["@@//bazel/android/app:__pkg__"] if fragment == "commonMain" else None,
+        )
         fragment_srcs[":" + group] = fragment
     if build_config:
         fragment_srcs[build_config] = "commonMain"
@@ -211,6 +215,11 @@ def _kmp_module_impl(
     if moko:
         settings = moko_settings(moko)
         moko_name = name + "_moko"
+        native.filegroup(
+            name = moko_name + "_inputs",
+            srcs = moko_srcs,
+            visibility = ["@@//bazel/android/app:__pkg__"],
+        )
         common_srcjar = moko_name + "_common.srcjar"
         ios_srcjar = moko_name + "_ios.srcjar"
         resources_zip = moko_name + "_resources.zip"

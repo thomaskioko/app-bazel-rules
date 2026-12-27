@@ -1,0 +1,148 @@
+// Read the application variant without invoking app compilation or reading BuildConfig values.
+import groovy.json.JsonOutput
+import java.security.MessageDigest
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+
+allprojects { project ->
+    if (project.path != ':app') return
+    project.plugins.withId('com.android.application') {
+        def components = project.androidComponents
+        components.onVariants(components.selector().withName('nonMinifiedRelease')) { variant ->
+            project.tasks.register('bazelAndroidAppModel') {
+                doLast {
+                    def runtime = variant.runtimeConfiguration.incoming
+                    def external = runtime.artifactView {
+                        componentFilter { it instanceof ModuleComponentIdentifier }
+                    }
+                    def artifacts = external.artifacts.artifacts.collectEntries { artifact ->
+                        def id = artifact.id.componentIdentifier
+                        [(id.toString()): [
+                            group: id.group,
+                            module: id.module,
+                            version: id.version,
+                            extension: artifact.file.name.tokenize('.').last(),
+                            sha256: MessageDigest.getInstance('SHA-256').digest(artifact.file.bytes).encodeHex().toString(),
+                        ]]
+                    }
+                    def projects = new TreeMap()
+                    def libraries = new TreeMap()
+                    runtime.resolutionResult.allComponents.each { component ->
+                        def deps = component.dependencies.findAll {
+                            it instanceof ResolvedDependencyResult && !it.constraint
+                        }.collect { it.selected.id }
+                        def modules = deps.findAll { it instanceof ModuleComponentIdentifier }.collect { it.toString() }.unique().sort()
+                        if (component.id instanceof ModuleComponentIdentifier) {
+                            libraries[component.id.toString()] = modules
+                        } else if (component.id instanceof ProjectComponentIdentifier) {
+                            def p = project.rootProject.project(component.id.projectPath)
+                            def kotlin = p.extensions.findByName('kotlin')
+                            def target = kotlin?.hasProperty('targets') ? kotlin.targets.findByName('android') : null
+                            def compilation = target?.compilations?.getByName('main') ?:
+                                (kotlin?.hasProperty('targets') ? kotlin.targets.findByName('jvm')?.compilations?.getByName('main') : null)
+                            def plugins = compilation == null ? [] : p.plugins.findAll {
+                                it.metaClass.respondsTo(it, 'getCompilerPluginId') && it.isApplicable(compilation)
+                            }.collect { it.getCompilerPluginId() }.sort()
+                            def androidOnly = compilation == null && p.plugins.hasPlugin('com.android.library') ||
+                                p.plugins.hasPlugin('com.android.application')
+                            def buildType = p == project ? 'NonMinifiedRelease' : 'Release'
+                            def compile = androidOnly ? p.tasks.getByName("compile${buildType}Kotlin") : compilation?.compileTaskProvider?.get()
+                            def compose = 'androidx.compose.compiler.plugins.kotlin'
+                            def arguments = compile?.pluginOptions?.get()?.collectMany { it.arguments } ?: []
+                            if (androidOnly) {
+                                plugins = arguments.findAll { it.startsWith('plugin:') }.collect { it.split(':')[1] }.unique().sort()
+                                if (p.plugins.hasPlugin('com.google.devtools.ksp')) plugins.add('com.google.devtools.ksp.symbol-processing')
+                            }
+                            def metro = 'dev.zacsweers.metro.compiler'
+                            def metroOptions = []
+                            if (plugins.contains(metro)) {
+                                def prefix = "plugin:${metro}:"
+                                metroOptions = compile.pluginOptions.get().collectMany { it.arguments }
+                                    .findAll { it.startsWith(prefix) }
+                                    .collect { it.substring(prefix.length()) }
+                            }
+                            def generated = []
+                            if (p.extensions.findByName('buildConfig') != null) generated.add('build_config')
+                            def moko = p.tasks.findByName('generateMRandroidMain')
+                            if (moko != null) generated.add('moko')
+                            def ksp = [:]
+                            def metadata = []
+                            if (plugins.contains('com.google.devtools.ksp.symbol-processing')) {
+                                if (!p.extensions.getByName("ksp").arguments.isEmpty()) {
+                                    throw new GradleException("Export KSP options before enabling ${p.path}")
+                                }
+                                (androidOnly ? ['ksp'] : ['kspCommonMainMetadata', target == null ? 'kspJvm' : 'kspAndroid']).each { name ->
+                                    def processors = p.configurations.findByName(name)?.dependencies?.collect { dep ->
+                                        if (dep instanceof ProjectDependency || !dep.group || !dep.version) {
+                                            throw new GradleException("Expected a published KSP processor in ${p.path}:$name")
+                                        }
+                                        "${dep.group}:${dep.name}:${dep.version}".toString()
+                                    }
+                                    if (processors) ksp[name] = processors.unique().sort()
+                                }
+                                // Platform-aware flag generation needs the common annotation declarations.
+                                if (ksp.kspCommonMainMetadata?.any { it.contains(':codegen-featureflag-processor:') }) {
+                                    def coordinate = modules.find { it.contains(':codegen-featureflag-annotations:') }
+                                    if (!coordinate) throw new GradleException("Missing feature flag metadata in ${p.path}")
+                                    def artifact = project.configurations.detachedConfiguration(
+                                        project.dependencies.create("${coordinate}@jar")
+                                    ).incoming.artifacts.artifacts.first()
+                                    def id = artifact.id.componentIdentifier
+                                    metadata.add([group: id.group, module: id.module, version: id.version, extension: 'jar',
+                                        sha256: MessageDigest.getInstance('SHA-256').digest(artifact.file.bytes).encodeHex().toString()])
+                                }
+                            }
+                            projects[p.path] = [
+                                moko: moko == null ? null : [
+                                    package_name: moko.resourcesPackageName.get(),
+                                    class_name: moko.resourcesClassName.get(),
+                                    visibility: moko.resourcesVisibility.get().name(),
+                                    strict_line_breaks: moko.strictLineBreaks.get(),
+                                    resource_keys: p.tasks.names.contains("generateMokoStrings"),
+                                ],
+                                ksp: ksp,
+                                ksp_metadata: metadata,
+                                generated: generated,
+                                databases: p.extensions.findByName('sqldelight')?.databases?.collect { it.name } ?: [],
+                                metro_options: metroOptions,
+                                opt_ins: compile == null ? [] : (compile.compilerOptions.optIn.get().toList() +
+                                    compile.compilerOptions.freeCompilerArgs.get().findAll { it.startsWith('-opt-in=') }
+                                        .collect { it.substring('-opt-in='.length()) }).unique().sort(),
+                                dir: project.rootProject.relativePath(p.projectDir),
+                                namespace: androidOnly ? p.android.namespace : target?.namespace,
+                                android_sources: androidOnly ? p.android.sourceSets.main.kotlin.srcDirs.collect { p.relativePath(it) }.sort() : [],
+                                compose_options: arguments.findAll { it.startsWith("plugin:${compose}:") }
+                                    .collect { it.substring("plugin:${compose}:".length()) }
+                                    .collect { option ->
+                                        if (!option.startsWith('stabilityConfigurationPath=')) return option
+                                        def file = project.rootProject.file(option.substring('stabilityConfigurationPath='.length()))
+                                        if (file != project.rootProject.file('compose-stability.conf')) {
+                                            throw new GradleException("Unknown Compose stability file for ${p.path}")
+                                        }
+                                        'stabilityConfigurationPath=compose-stability.conf'
+                                    }.sort(),
+                                android_options: androidOnly ? compile.compilerOptions.freeCompilerArgs.get().findAll {
+                                    it.startsWith('-X') || it.startsWith('-jvm-default=')
+                                } : [],
+                                source_sets: androidOnly ? ['main'] : compilation?.allKotlinSourceSets?.collect { it.name }?.sort() ?: [],
+                                plugins: plugins,
+                                deps: deps.findAll { it instanceof ProjectComponentIdentifier }.collect { it.projectPath }.unique().sort(),
+                                modules: modules,
+                            ]
+                        }
+                    }
+                    def output = project.rootProject.layout.buildDirectory.file('bazel/model/android/app.json').get().asFile
+                    output.parentFile.mkdirs()
+                    output.text = JsonOutput.prettyPrint(JsonOutput.toJson([
+                        projects: projects,
+                        application: [id: variant.applicationId.get(), min_sdk: variant.minSdk.apiLevel,
+                            target_sdk: variant.targetSdk.apiLevel],
+                        libraries: libraries,
+                        artifacts: artifacts.sort(),
+                    ])) + '\n'
+                }
+            }
+        }
+    }
+}

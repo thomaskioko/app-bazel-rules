@@ -252,6 +252,16 @@ class GenerateBuildFilesTest(unittest.TestCase):
                 self.assert_fails_naming("defaults", None, "root_projects")
                 self.assert_matches_expected("full", "framework/BUILD.bazel")
 
+    def test_should_add_an_android_library_only_for_the_configured_tags_project(self):
+        self.generate_full()
+        self.assertNotIn("kmp_jvm_library", (self.root / "lib/api/BUILD.bazel").read_text())
+        (self.root / "bazel/app.json").write_text(json.dumps({"android": {"test_tags_project": ":lib:api"}}))
+        self.generate_full()
+        tags = (self.root / "lib/api/BUILD.bazel").read_text()
+        self.assertIn('name = "api_android"', tags)
+        self.assertIn("android_jar = ANDROID_JAR", tags)
+        self.assertNotIn("kmp_jvm_library", (self.root / "framework/BUILD.bazel").read_text())
+
     def test_should_read_the_configured_root_projects_given_no_root_project_argument(self):
         result = self.generate("defaults", None)
 

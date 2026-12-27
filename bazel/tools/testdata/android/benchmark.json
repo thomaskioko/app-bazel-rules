@@ -1,0 +1,28 @@
+{
+    "package": "com.example.benchmark",
+    "min_sdk": 30,
+    "target_sdk": 36,
+    "runner": "androidx.test.runner.AndroidJUnitRunner",
+    "runner_arguments": {"androidx.benchmark.suppressErrors": "EMULATOR"},
+    "desugaring": true,
+    "projects": [":core:test-tags"],
+    "dependencies": ["androidx_benchmark_benchmark_macro_junit4"],
+    "artifacts": [
+        {
+            "group": "androidx.annotation",
+            "module": "annotation-jvm",
+            "version": "1.8.1",
+            "extension": "jar",
+            "deps": [],
+            "sha256": "9aab326d9492800991854360ac248f493ce7f7c3183519309b78ace9e240f6f6"
+        },
+        {
+            "group": "androidx.benchmark",
+            "module": "benchmark-macro-junit4",
+            "version": "1.5.0",
+            "extension": "aar",
+            "deps": ["androidx_annotation_annotation_jvm"],
+            "sha256": "a931079e084f7abdce788272ebaa67584a95a88214d214b409342d865df32c67"
+        }
+    ]
+}
