@@ -345,8 +345,8 @@ kmp_module = macro(
         "deps": attr.label_list(configurable = False, doc = "The module packages this one depends on, such as //core/logger/api."),
         "maven_deps": attr.string_list(configurable = False, doc = "Maven target names, such as org_jetbrains_kotlinx_kotlinx_coroutines_core."),
         # The app owns plugin jars and options. Code generators above belong to this ruleset.
-        "metro_plugin": attr.label(default = Label("@//bazel/rules/plugins:metro"), configurable = False),
-        "serialization_plugin": attr.label(default = Label("@//bazel/rules/plugins:serialization"), configurable = False),
+        "metro_plugin": attr.label(default = Label("@@//bazel/rules/plugins:metro"), configurable = False),
+        "serialization_plugin": attr.label(default = Label("@@//bazel/rules/plugins:serialization"), configurable = False),
         "metro": attr.bool(configurable = False, doc = "Compile with the Metro compiler plugin, as scaffold { useMetro() } does."),
         "serialization": attr.bool(configurable = False, doc = "Compile with the kotlinx.serialization compiler plugin, as scaffold { useSerialization() } does."),
         "ksp": attr.label_list(configurable = False, doc = "KSP processors that run over commonMain, such as @maven//tools:io_github_thomaskioko_gradle_plugins_codegen_processor."),

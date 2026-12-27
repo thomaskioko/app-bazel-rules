@@ -22,7 +22,7 @@ def export_dep(export, target):
         fail(error)
     if export.startswith("//"):
         # Framework exports name packages in the application root.
-        return klib_dep(Label("@" + export), target)
+        return klib_dep(Label("@@" + export), target)
     return Label("@maven//%s:%s_%s" % (target, export, target.replace("_", "")))
 
 def _kmp_framework_impl(name, visibility, module, static, bundle_id, link_opts, release_link_opts, exports, tags):
