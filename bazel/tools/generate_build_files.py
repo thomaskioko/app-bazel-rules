@@ -361,12 +361,26 @@ def kmp_framework_call(modules, module):
     return lines + [PUBLIC, ")"]
 
 
-def build_file(modules, module, conventions, plugins, dialects, plugin_attributes):
+def build_file(modules, module, conventions, plugins, dialects, plugin_attributes, test_tags_project):
     loads = ["kmp_framework", "kmp_module"] if "framework" in module else ["kmp_module"]
     blocks = [kmp_module_call(modules, module, conventions, plugins, dialects, plugin_attributes)]
     if "framework" in module:
         blocks.append(kmp_framework_call(modules, module))
     load = 'load("//bazel/rules/kmp:defs.bzl", %s)' % ", ".join(quote(name) for name in loads)
+    if test_tags_project and module["path"] == test_tags_project:
+        load = ('load("@rules_kmp//kotlin:defs.bzl", "kmp_jvm_library")\n'
+                'load("//bazel/rules/android:defs.bzl", "ANDROID_JAR")\n' + load)
+        blocks.append([
+            "kmp_jvm_library(",
+            '    name = %s,' % quote(module["name"] + "_android"),
+            '    srcs = {source: "commonMain" for source in glob(["src/commonMain/kotlin/**/*.kt"])},',
+            '    android_jar = ANDROID_JAR,',
+            '    fragments = ["commonMain", "androidMain"],',
+            '    module_name = %s,' % quote(module["module_name"]),
+            '    refines = ["androidMain:commonMain"],',
+            PUBLIC,
+            ")",
+        ])
     return HEADER + load + "\n\n" + "\n\n".join("\n".join(block) for block in blocks) + "\n"
 
 
@@ -561,8 +575,16 @@ def outputs(root, model_dir, lock_path, root_projects, rules_root):
     plugins = read_plugins(root / PLUGINS_FILE)
     plugin_attributes = read_plugin_attributes(rules_root / KMP_MODULE_FILE)
     modules = load_closure(model_dir, root_projects)
+    config = root / APP_CONFIG
+    settings = json.loads(config.read_text(encoding="utf-8")) if config.is_file() else {}
+    android = settings.get("android", {}) if isinstance(settings, dict) else None
+    if not isinstance(android, dict):
+        raise GenerateError("%s needs an object for android" % APP_CONFIG)
+    test_tags_project = android.get("test_tags_project")
+    if test_tags_project is not None and not isinstance(test_tags_project, str):
+        raise GenerateError("%s needs a Gradle path for android.test_tags_project" % APP_CONFIG)
     files = {
-        "%s/BUILD.bazel" % module["dir"]: build_file(modules, module, conventions, plugins, dialects, plugin_attributes)
+        "%s/BUILD.bazel" % module["dir"]: build_file(modules, module, conventions, plugins, dialects, plugin_attributes, test_tags_project)
         for module in modules.values()
     }
     files[MODULE_FILE], problems = module_file(modules, conventions, plugins, dialects, lock_path, root)

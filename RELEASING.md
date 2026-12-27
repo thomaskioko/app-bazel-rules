@@ -19,7 +19,7 @@ The workflow accepts `v0.0.x` only. The maintainer will decide when to open the 
 
 3. Check the tag run in Actions. The consumer job verifies the tag points at main
    and matches the newest entry. It builds a Kotlin framework and a Swift test bundle
-   in a separate root using the archive and its SHA-256. After all three jobs pass,
+   in a separate root using the archive and its SHA-256. The Android job also builds the instrumentation APK from the archive. After all four checks pass,
    the publish job checks the digest, attaches the tested archive and `SHA256SUMS`
    to a draft, and publishes the release with the installation snippet.
 4. Download both assets into an empty folder and run `shasum -a 256 -c SHA256SUMS`.
@@ -30,7 +30,8 @@ Retry a failed upload from the failed job. The workflow can finish an existing d
 It refuses to replace a published release or publish a patch older than a released version. Never move a tag after publishing.
 
 For a local rehearsal on macOS, run `python3 -B scripts/package_release_test.py`
-and `python3 -B scripts/test_consumer.py` from a clean checkout.
+and `python3 -B scripts/test_consumer.py` from a clean checkout. With the Android SDK installed,
+also run `python3 -B scripts/test_consumer.py --android`.
 Inspect `dist/notes.md` and the archive before tagging.
 
 ## References

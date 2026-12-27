@@ -35,6 +35,21 @@ jobs:
       - name: Test the BUILD file generators
         run: bazel test --config=ci //bazel/tools/...
 
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+          cache-save: false
+      - name: Build and test the Android instrumentation APK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0"
+          python3 -B scripts/test_consumer.py --android
+
   fixtures:
     runs-on: macos-26
     timeout-minutes: 60
@@ -97,7 +112,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v0.0.')
-    needs: [workspace, fixtures, consumer]
+    needs: [workspace, android, fixtures, consumer]
     concurrency:
       group: patch-release
       cancel-in-progress: false

@@ -19,8 +19,10 @@ import dev.icerock.gradle.generator.ResourcesGenerator;
 import dev.icerock.gradle.generator.container.AppleContainerGenerator;
 import dev.icerock.gradle.generator.container.NOPContainerGenerator;
 import dev.icerock.gradle.generator.resources.NOPResourceGenerator;
+import dev.icerock.gradle.generator.resources.plural.AndroidPluralResourceGenerator;
 import dev.icerock.gradle.generator.resources.plural.ApplePluralResourceGenerator;
 import dev.icerock.gradle.generator.resources.plural.PluralResourceGenerator;
+import dev.icerock.gradle.generator.resources.string.AndroidStringResourceGenerator;
 import dev.icerock.gradle.generator.resources.string.AppleStringResourceGenerator;
 import dev.icerock.gradle.generator.resources.string.StringResourceGenerator;
 import dev.icerock.gradle.metadata.container.ContainerMetadata;
@@ -53,8 +55,7 @@ import org.gradle.api.logging.Logger;
 import org.gradle.api.tasks.util.PatternFilterable;
 
 /**
- * Generates the moko-resources code of a module for commonMain and the iOS simulator, as Gradle's
- * generateMRcommonMain and generateMRiosSimulatorArm64Main tasks do, with moko's own generator classes.
+ * Uses moko's generators for commonMain and either Android or the iOS simulator.
  *
  * <p>Only strings and plurals: the module has no other moko resources, and the tool fails if one appears.
  * With --resource-keys it also writes StringResourceKey and PluralsResourceKey, as the convention plugin's
@@ -77,8 +78,10 @@ public final class MokoGenerator {
 
         Path work = Files.createTempDirectory("moko");
         File commonSources = work.resolve("common").toFile();
-        File iosSources = work.resolve("ios").toFile();
-        File resources = work.resolve("res").toFile();
+        String namespace = flags.get("--android-namespace");
+        boolean android = namespace != null;
+        File platformSources = work.resolve("platform").toFile();
+        File resources = android ? new File(flags.get("--android-res")).getAbsoluteFile() : work.resolve("res").toFile();
         Logger logger = message -> System.err.println("warning: " + message);
         DirTree common = new DirTree(resourcesDir, List.of());
 
@@ -90,23 +93,26 @@ public final class MokoGenerator {
             packageName, className, COMMON, modifier, commonSources
         ).generateCommonKotlin(new ResourcesFiles(new ResourcesFiles.SourceSetResources(COMMON, common), List.of()), List.of());
 
-        ResourcesGenerator ios = new ResourcesGenerator(
-            logger, new AppleContainerGenerator(flags.get("--bundle-id")),
+        String sourceSet = android ? "androidMain" : IOS;
+        ResourcesGenerator platform = new ResourcesGenerator(
+            logger, android ? new NOPContainerGenerator() : new AppleContainerGenerator(flags.get("--bundle-id")),
             List.of(
-                strings(packageName, modifier, strictLineBreaks, new AppleStringResourceGenerator(region, resources)),
-                plurals(packageName, modifier, strictLineBreaks, new ApplePluralResourceGenerator(region, resources))),
-            packageName, className, IOS, modifier, iosSources);
-        ResourcesFiles iosFiles = new ResourcesFiles(
-            new ResourcesFiles.SourceSetResources(IOS, new DirTree(work.resolve("no-ios-resources").toFile(), List.of())),
+                strings(packageName, modifier, strictLineBreaks, android
+                    ? new AndroidStringResourceGenerator(namespace, resources) : new AppleStringResourceGenerator(region, resources)),
+                plurals(packageName, modifier, strictLineBreaks, android
+                    ? new AndroidPluralResourceGenerator(namespace, resources) : new ApplePluralResourceGenerator(region, resources))),
+            packageName, className, sourceSet, modifier, platformSources);
+        ResourcesFiles platformFiles = new ResourcesFiles(
+            new ResourcesFiles.SourceSetResources(sourceSet, new DirTree(work.resolve("no-platform-resources").toFile(), List.of())),
             List.of(new ResourcesFiles.SourceSetResources(COMMON, common)));
-        ios.generateResources(ios.generateTargetKotlin(iosFiles, metadata));
+        platform.generateResources(platform.generateTargetKotlin(platformFiles, metadata));
 
         if (Boolean.parseBoolean(flags.get("--resource-keys"))) {
             writeResourceKeys(new File(commonSources, packageName.replace('.', '/')), packageName, commonSources);
         }
         zip(commonSources.toPath(), Path.of(flags.get("--common-srcjar")));
-        zip(iosSources.toPath(), Path.of(flags.get("--ios-srcjar")));
-        zip(resources.toPath(), Path.of(flags.get("--resources-zip")));
+        zip(platformSources.toPath(), Path.of(flags.get(android ? "--android-srcjar" : "--ios-srcjar")));
+        if (!android) zip(resources.toPath(), Path.of(flags.get("--resources-zip")));
     }
 
     private static ResourceTypeGenerator<StringMetadata> strings(

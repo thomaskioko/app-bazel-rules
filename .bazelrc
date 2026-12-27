@@ -6,3 +6,8 @@ common:ci --lockfile_mode=error
 common:ci --color=no
 common:ci --downloader_config=bazel/downloader.cfg
 build:ci --strategy=KotlinNativeLink=sandboxed
+
+build:android --@androidsdk//:api_level=37.0
+build:android --merge_android_manifest_permissions
+build:android --persistent_multiplex_android_dex_desugar
+build:android --persistent_multiplex_android_resource_processor

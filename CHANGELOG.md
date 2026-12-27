@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.0.2
+
+### Added
+
+- Build a self-instrumenting benchmark APK with `android_benchmark_apk` and import Gradle-selected AARs and JARs with `android_maven`.
+- Export benchmark and app models and generate the Android library graph. Compare KSP, Moko strings and plurals against Gradle.
+- Configure the shared test-tags project and Android resource paths in `bazel/app.json`. Existing Apple projects can keep their current settings.
+
+### Compatibility
+
+The Android fixture uses platform 37.0, build tools 36.1.0 and Java 21.
+The full profile app still needs the consumer's Compose compiler inputs patch.
+[Android setup](https://github.com/thomaskioko/app-bazel-rules/tree/v0.0.2#android) · [Full changes](https://github.com/thomaskioko/app-bazel-rules/compare/v0.0.1...v0.0.2)
+
 ## v0.0.1
 
 ### Added

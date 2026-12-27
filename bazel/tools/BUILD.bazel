@@ -7,7 +7,7 @@ py_test(
         "generate_build_files.py",
         "generate_build_files_test.py",
     ],
-    data = glob(["testdata/**"], exclude = ["testdata/swift/**"]) + [
+    data = glob(["testdata/**"], exclude = ["testdata/android/**", "testdata/swift/**"]) + [
         "//bazel/rules/kmp:conventions.bzl",
         "//bazel/rules/kmp:kmp_module.bzl",
         "//bazel/rules/plugins:BUILD.bazel",
@@ -15,6 +15,18 @@ py_test(
     ],
     legacy_create_init = 0,
     main = "generate_build_files_test.py",
+)
+
+py_test(
+    name = "generate_android_benchmark_test",
+    size = "small",
+    srcs = [
+        "generate_android_benchmark.py",
+        "generate_android_benchmark_test.py",
+    ],
+    data = ["testdata/android/benchmark.json"],
+    legacy_create_init = 0,
+    main = "generate_android_benchmark_test.py",
 )
 
 py_test(
@@ -27,4 +39,16 @@ py_test(
     data = glob(["testdata/swift/**"]),
     legacy_create_init = 0,
     main = "generate_swift_build_files_test.py",
+)
+
+py_test(
+    name = "generate_android_app_test",
+    size = "small",
+    srcs = [
+        "check_android_codegen.py",
+        "generate_android_app.py",
+        "generate_android_app_test.py",
+    ],
+    legacy_create_init = 0,
+    main = "generate_android_app_test.py",
 )
