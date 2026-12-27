@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v0.0.*']
 
 concurrency:
   group: test-${{ github.ref }}
@@ -62,3 +63,73 @@ jobs:
             //bazel/rules/tests/fixtures/framework:FixtureFramework_ios_arm64
       - name: Test Gradle model export with fixture values
         run: python3 -B bazel/tools/export_gradle_model_test.py
+
+  consumer:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+          cache-save: false
+      - name: Check the release notes and build from the archive
+        run: |
+          python3 -B scripts/package_release_test.py
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+            python3 -B scripts/test_consumer.py --tag "$GITHUB_REF_NAME"
+          else
+            python3 -B scripts/test_consumer.py
+          fi
+      - name: Save the tested archive and notes
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v0.0.')
+    needs: [workspace, fixtures, consumer]
+    concurrency:
+      group: patch-release
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release
+          path: dist
+      - name: Publish the verified patch
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          archive="app_bazel_rules-${tag#v}.tar.gz"
+          sha256sum --check SHA256SUMS
+          # A retried draft must never replace a newer published version.
+          published=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName)
+          jq -e --arg tag "$tag" '
+            def version: ltrimstr("v") | split(".") | map(tonumber);
+            all(.[].tagName | select(test("^v[0-9]+[.][0-9]+[.][0-9]+$")); version < ($tag | version))
+          ' <<< "$published"
+          if previous=$(gh release view "$tag" --json isDraft --jq .isDraft); then
+            test "$previous" = true
+            gh release edit "$tag" --notes-file notes.md
+          else
+            gh release create "$tag" --verify-tag --draft --title "$tag" --notes-file notes.md
+          fi
+          gh release upload "$tag" "$archive" SHA256SUMS --clobber
+          gh release edit "$tag" --draft=false --latest

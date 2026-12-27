@@ -155,8 +155,8 @@ def check_versions(module, conventions):
     if module["kotlin_version"] != conventions["KOTLIN_VERSION"]:
         fail_module(
             module["path"],
-            "the Kotlin Gradle plugin is %s, and KOTLIN_VERSION in %s is %s; align the rules release and kotlin.release in MODULE.bazel with Gradle"
-            % (module["kotlin_version"], CONVENTIONS_FILE, conventions["KOTLIN_VERSION"]),
+            "the Kotlin Gradle plugin is %s, but the expected KOTLIN_VERSION is %s. Align kotlin.release in MODULE.bazel with Gradle"
+            % (module["kotlin_version"], conventions["KOTLIN_VERSION"]),
         )
     if module["language_version"] != conventions["LANGUAGE_VERSION"]:
         fail_module(
@@ -538,8 +538,25 @@ def root_projects(root, overrides):
     return projects
 
 
+def kotlin_version(root, default):
+    # Compiler artifacts and checksums belong to the app. Read the literal without
+    # loading Bazel so an upgrade can regenerate files before updating the lock.
+    module = root / "MODULE.bazel"
+    if not module.exists():
+        return default
+    for statement in ast.parse(module.read_text(encoding="utf-8")).body:
+        call = statement.value if isinstance(statement, ast.Expr) else None
+        if isinstance(call, ast.Call) and ast.unparse(call.func) == "kotlin.release":
+            for argument in call.keywords:
+                if argument.arg == "version" and isinstance(argument.value, ast.Constant) and isinstance(argument.value.value, str):
+                    return argument.value.value
+            raise GenerateError("MODULE.bazel needs a literal kotlin.release version")
+    return default
+
+
 def outputs(root, model_dir, lock_path, root_projects, rules_root):
     conventions = read_assignments(rules_root / CONVENTIONS_FILE)
+    conventions["KOTLIN_VERSION"] = kotlin_version(root, conventions["KOTLIN_VERSION"])
     dialects = read_assignments(rules_root / DIALECTS_FILE)["SQLDELIGHT_DIALECTS"]
     plugins = read_plugins(root / PLUGINS_FILE)
     plugin_attributes = read_plugin_attributes(rules_root / KMP_MODULE_FILE)
