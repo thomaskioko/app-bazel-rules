@@ -14,7 +14,8 @@ bazel mod deps --config=ci
 bazel test --config=ci //:compiler_test
 ```
 
-The root sets the Kotlin version and checksums. Every consuming root also needs the fork
+The root sets the Kotlin version and checksums. The generator compares Gradle to the literal
+`kotlin.release` version in the app root. The rules supply the language level and compiler flags. Every consuming root also needs the fork
 override because Bazel ignores overrides in dependencies. Keep the development release
 tag private to the root with `dev_dependency = True`.
 

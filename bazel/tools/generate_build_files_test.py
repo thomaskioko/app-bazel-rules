@@ -127,6 +127,13 @@ class GenerateBuildFilesTest(unittest.TestCase):
     def test_should_exit_one_naming_the_module_given_another_language_version(self):
         self.assert_fails_naming("errors/language_version", ":lib", ":lib", "2.4", "LANGUAGE_VERSION")
 
+    def test_should_compare_gradle_to_the_consumers_compiler_pin(self):
+        module = self.root / "MODULE.bazel"
+        module.write_text('kotlin.release(version = "2.5.1")')
+        self.assert_fails_naming("full", ":framework", "2.5.1", "2.5.0", "MODULE.bazel")
+        module.write_text('kotlin.release(version = "2.5.0")')
+        self.generate_full()
+
     def test_should_exit_one_naming_the_module_given_another_kotlin_version(self):
         self.assert_fails_naming("errors/kotlin_version", ":lib", ":lib", "2.4.21", "KOTLIN_VERSION")
 
