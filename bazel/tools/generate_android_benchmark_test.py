@@ -82,6 +82,7 @@ class GenerateAndroidBenchmarkTest(unittest.TestCase):
         result = self.generate("--check")
 
         self.assertEqual(result.returncode, 1)
+        self.assertIn("without --check", result.stderr)
         for path in [self.build, self.manifest, self.lock]:
             self.assertIn(str(path.relative_to(self.root)), result.stderr)
         self.assertEqual(self.build.read_text(), "changed")

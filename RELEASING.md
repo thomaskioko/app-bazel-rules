@@ -19,7 +19,8 @@ The workflow accepts `v0.0.x` only. The maintainer will decide when to open the 
 
 3. Check the tag run in Actions. The consumer job verifies the tag points at main
    and matches the newest entry. It builds a Kotlin framework and a Swift test bundle
-   in a separate root using the archive and its SHA-256. The Android job also builds the instrumentation APK from the archive. After all four checks pass,
+   in a separate root using the archive and its SHA-256. The Android job
+   also builds the instrumentation APK from the archive. After all four checks pass,
    the publish job checks the digest, attaches the tested archive and `SHA256SUMS`
    to a draft, and publishes the release with the installation snippet.
 4. Download both assets into an empty folder and run `shasum -a 256 -c SHA256SUMS`.

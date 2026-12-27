@@ -12,7 +12,7 @@
 
 The Android fixture uses platform 37.0, build tools 36.1.0 and Java 21.
 The full profile app still needs the consumer's Compose compiler inputs patch.
-[Android setup](https://github.com/thomaskioko/app-bazel-rules/tree/v0.0.2#android) · [Full changes](https://github.com/thomaskioko/app-bazel-rules/compare/v0.0.1...v0.0.2)
+[#7](https://github.com/thomaskioko/app-bazel-rules/pull/7) · [Android setup](https://github.com/thomaskioko/app-bazel-rules/tree/v0.0.2#android) · [Full changes](https://github.com/thomaskioko/app-bazel-rules/compare/v0.0.1...v0.0.2)
 
 ## v0.0.1
 

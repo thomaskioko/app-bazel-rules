@@ -564,7 +564,7 @@ def main(argv=None):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content)
     if changed:
-        print("Run python3 bazel/tools/generate_android_app.py to update: " + ", ".join(changed), file=sys.stderr)
+        print("Rerun this generator without --check or --report to update " + ", ".join(changed), file=sys.stderr)
         return 1
     return 0
 

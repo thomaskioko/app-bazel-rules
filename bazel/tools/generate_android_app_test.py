@@ -304,6 +304,7 @@ class AndroidAppTest(unittest.TestCase):
         lock.write_text("stale")
         with redirect_stderr(io.StringIO()) as error:
             self.assertEqual(generator.main(args + ["--check"]), 1)
+        self.assertIn("without --check", error.getvalue())
         self.assertIn("maven_lock.json", error.getvalue())
         self.assertEqual(lock.read_text(), "stale")
 

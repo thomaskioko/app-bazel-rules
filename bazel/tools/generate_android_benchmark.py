@@ -101,7 +101,7 @@ def main():
             if not args.check:
                 path.write_text(text)
     if args.check and changed:
-        print("Run python3 bazel/tools/generate_android_benchmark.py to update: " + ", ".join(changed), file=sys.stderr)
+        print("Rerun this generator without --check to update " + ", ".join(changed), file=sys.stderr)
         return 1
     return 0
 
