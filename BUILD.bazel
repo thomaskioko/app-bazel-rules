@@ -1,0 +1,14 @@
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@rules_kmp//kotlin:defs.bzl", "kmp_jvm_library")
+
+kmp_jvm_library(
+    name = "greeting",
+    srcs = {"tests/Greeting.kt": "main"},
+    fragments = ["main"],
+    module_name = "example.greeting",
+)
+
+build_test(
+    name = "compiler_test",
+    targets = [":greeting"],
+)
