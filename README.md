@@ -39,3 +39,11 @@ BAZEL_RULES_FIXTURE_SECRET=fake-fixture-secret-7f3a9c bazel test --config=ci //b
 ```
 
 After changing the fixture dependencies, run `bazel run @maven//:pin` and `bazel mod deps`.
+
+## Swift packages
+
+Load `swift_package_library`, `swift_package_test` and `swift_package_test_bundle` from
+`@app_bazel_rules//bazel/rules/swift:defs.bzl`. The test macros use the application's
+`//ios:test_runner` by default. Pass `runner` to select another `ios_xctestrun_runner`.
+The Swift fixture imports the sample Kotlin framework and checks resource bundles,
+snapshot data and the combined test bundle without an application checkout.
