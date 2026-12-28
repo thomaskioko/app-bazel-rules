@@ -2,9 +2,19 @@
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
+load("@rules_java//java/common:proguard_spec_info.bzl", "ProguardSpecInfo")
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
 load("@rules_testing//lib:truth.bzl", "matching")
 load("//bazel/rules/android:defs.bzl", "instrumentation_manifest_values")
+
+# The benchmark skips shrinking. Request the ProGuard output to exercise its extractor too.
+def _archive_specs_impl(ctx):
+    return [DefaultInfo(files = ctx.attr.archive[ProguardSpecInfo].specs)]
+
+archive_specs = rule(
+    implementation = _archive_specs_impl,
+    attrs = {"archive": attr.label(mandatory = True, providers = [ProguardSpecInfo])},
+)
 
 def _manifest_test_impl(ctx):
     env = unittest.begin(ctx)

@@ -2,7 +2,7 @@ load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@rules_android//android:rules.bzl", "aar_import")
 load("@rules_kmp//kotlin:defs.bzl", "kmp_compiler_plugin", "kmp_jvm_library")
 load("//bazel/rules/android:defs.bzl", "ANDROID_JAR", "android_benchmark_apk")
-load(":tests.bzl", "android_test_suite")
+load(":tests.bzl", "android_test_suite", "archive_specs")
 
 kmp_jvm_library(
     name = "tags",
@@ -71,9 +71,14 @@ android_benchmark_apk(
     deps = [":resources", ":tags"],
 )
 
+archive_specs(
+    name = "specs",
+    archive = ":resources",
+)
+
 build_test(
     name = "build_apk_test",
-    targets = [":benchmark"],
+    targets = [":benchmark", ":specs"],
 )
 
 android_test_suite(name = "analysis_tests")
