@@ -1,0 +1,4 @@
+exports_files([
+    "compiler-inputs.patch",
+    "worker-tools.patch",
+])

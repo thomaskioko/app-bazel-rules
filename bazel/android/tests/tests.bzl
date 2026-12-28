@@ -28,6 +28,11 @@ def _compile_test_impl(env, target):
     filtered.inputs().contains_predicate(matching.file_basename_equals("tags-abi.jar"))
     env.expect.that_collection([jar for jar in classpath if jar.endswith("/android.jar")]).has_size(1)
 
+def _profile_test_impl(env, target):
+    inputs = env.expect.that_target(target).action_named("KotlinCompile").inputs()
+    inputs.contains_predicate(matching.file_basename_equals("stability.conf"))
+    inputs.contains_predicate(matching.file_basename_equals("tags.jar"))
+
 def _source_sets_test_impl(env, target):
     argv = env.expect.that_target(target).action_named("KotlinCompile").argv()
     argv.contains("commonMain=bazel/android/tests/TestTags.kt")
@@ -35,6 +40,11 @@ def _source_sets_test_impl(env, target):
     argv.contains("androidMain:commonMain")
 
 def android_test_suite(name):
+    analysis_test(
+        name = name + "_profile",
+        target = ":profile",
+        impl = _profile_test_impl,
+    )
     analysis_test(
         name = name + "_source_sets",
         target = ":tags",

@@ -1,0 +1,47 @@
+diff --git kotlin/providers.bzl kotlin/providers.bzl
+--- kotlin/providers.bzl
++++ kotlin/providers.bzl
+@@ -23,4 +23,5 @@
+         "jvm_jars": "list[File]: plugin jars for kotlinc (unshaded compiler).",
+         "native_jars": "list[File]: plugin jars for Kotlin/Native (embeddable compiler).",
++        "inputs": "list[File]: files referenced by compiler options.",
+         "options": "list[str]: key=value options.",
+     },
+diff --git kotlin/private/plugin.bzl kotlin/private/plugin.bzl
+--- kotlin/private/plugin.bzl
++++ kotlin/private/plugin.bzl
+@@ -8,4 +8,5 @@
+         jvm_jars = ctx.files.jvm_jars,
+         native_jars = ctx.files.native_jars,
++        inputs = ctx.files.inputs,
+         options = ctx.attr.options,
+     )]
+@@ -17,4 +18,5 @@
+         "jvm_jars": attr.label_list(allow_files = [".jar"], cfg = "exec"),
+         "native_jars": attr.label_list(allow_files = [".jar"], cfg = "exec"),
++        "inputs": attr.label_list(allow_files = True),
+         "options": attr.string_list(),
+     },
+diff --git kotlin/private/compile.bzl kotlin/private/compile.bzl
+--- kotlin/private/compile.bzl
++++ kotlin/private/compile.bzl
+@@ -51,4 +51,5 @@
+     files = []
+     for p in plugins:
++        files.extend(p.inputs)
+         jars = p.native_jars if native else p.jvm_jars
+         for j in jars:
+@@ -95,5 +96,5 @@
+     # doesn't recompile this target. Tests see their main module's whole classpath, as in Gradle.
+     classpath = depset(first, transitive = [
+-        d.compile_jars
++        d.full_compile_jars if "full-classpath" in ctx.attr.tags else d.compile_jars
+         for d in deps + exports + compile_only
+     ] + [f.transitive_compile_time_jars for f in friends] + ([depset([ctx.file.android_jar])] if ctx.file.android_jar else []), order = "preorder")
+@@ -108,5 +109,5 @@
+     validations = []
+     filtered_dirs = []
+-    if mode == "off":
++    if mode == "off" or "full-classpath" in ctx.attr.tags:
+         _jvm_compile(ctx, tc, "KotlinCompile", classpath, [classpath], friend_class_jars, plugins, resource_files, outputs)
+     else:

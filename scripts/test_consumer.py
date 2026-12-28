@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from package_release import package, pin
+from package_release import android_overrides, package, pin
 
 
 def prepare(root, archive, version, digest):
@@ -22,6 +22,8 @@ def prepare(root, archive, version, digest):
     (root / "MODULE.bazel").write_text(module)
     android = Path("bazel/android/tests")
     shutil.copytree(android, root / android)
+    (root / android.parent / "BUILD.bazel").touch()
+    (root / android.parent / "overrides.MODULE.bazel").write_text(android_overrides(archive, version, local=root))
     for path in (root / android / "BUILD.bazel", root / android / "tests.bzl"):
         path.write_text(path.read_text().replace('load("//bazel/rules/', 'load("@app_bazel_rules//bazel/rules/'))
     fixtures = Path("bazel/rules/tests/fixtures")
@@ -39,7 +41,16 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
         prepare(root, *package(Path("dist"), args.tag))
-        targets = ["--config=android", "//bazel/android/tests:all"] if args.android else [
+        # Fail if any extractor falls back to launching a process per archive.
+        targets = [
+            "--config=android",
+            "--strategy=ParseAndroidResources=worker",
+            "--strategy=AarResourcesExtractor=worker",
+            "--strategy=AarEmbeddedJarsExtractor=worker",
+            "--strategy=AarNativeLibsFilter=worker",
+            "--strategy=AarEmbeddedProguardExtractor=worker",
+            "//bazel/android/tests:all",
+        ] if args.android else [
             "//bazel/rules/tests/fixtures/framework:header_test",
             "//bazel/rules/tests/fixtures/swift:build_test",
         ]

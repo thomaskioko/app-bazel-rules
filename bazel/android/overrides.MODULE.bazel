@@ -1,0 +1,17 @@
+# Bazel applies only the root module's overrides. The release notes include
+# the same archives with checksum-pinned URLs for both local patches.
+archive_override(
+    module_name = "rules_kmp",
+    urls = ["https://github.com/thomaskioko/rules_kmp/archive/5f53618a5c3b020f56a402a13d6753ca0bc2082a.tar.gz"],
+    strip_prefix = "rules_kmp-5f53618a5c3b020f56a402a13d6753ca0bc2082a",
+    sha256 = "0de38679a863b04e0df41a3b6b0f962a4b99dd8c9f0c8b66d53e45d266104c2f",
+    patches = ["//bazel/android:compiler-inputs.patch"],
+)
+
+archive_override(
+    module_name = "rules_android",
+    urls = ["https://github.com/bazelbuild/rules_android/releases/download/v0.8.3/rules_android-v0.8.3.tar.gz"],
+    strip_prefix = "rules_android-0.8.3",
+    integrity = "sha256-7gQ3S94oaZ5TSDFHkM6Gfd5LJWY1f1JptFRsRmf6ChA=",
+    patches = ["//bazel/android:worker-tools.patch"],
+)

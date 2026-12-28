@@ -2,11 +2,7 @@ module(name = "app_bazel_rules")
 
 # Each consumer root must pin the fork and supply its own kotlin.release.
 bazel_dep(name = "rules_kmp")
-git_override(
-    module_name = "rules_kmp",
-    commit = "5f53618a5c3b020f56a402a13d6753ca0bc2082a",
-    remote = "https://github.com/thomaskioko/rules_kmp.git",
-)
+include("//bazel/android:overrides.MODULE.bazel")
 
 kotlin = use_extension("@rules_kmp//kotlin:extensions.bzl", "kotlin", dev_dependency = True)
 kotlin.release(

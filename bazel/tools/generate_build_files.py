@@ -369,7 +369,7 @@ def build_file(modules, module, conventions, plugins, dialects, plugin_attribute
     load = 'load("//bazel/rules/kmp:defs.bzl", %s)' % ", ".join(quote(name) for name in loads)
     if test_tags_project and module["path"] == test_tags_project:
         load = ('load("@rules_kmp//kotlin:defs.bzl", "kmp_jvm_library")\n'
-                'load("//bazel/rules/android:defs.bzl", "ANDROID_JAR")\n' + load)
+                'load("@app_bazel_rules//bazel/rules/android:defs.bzl", "ANDROID_JAR")\n' + load)
         blocks.append([
             "kmp_jvm_library(",
             '    name = %s,' % quote(module["name"] + "_android"),

@@ -1,5 +1,6 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
-load("@rules_kmp//kotlin:defs.bzl", "kmp_jvm_library")
+load("@rules_android//android:rules.bzl", "aar_import")
+load("@rules_kmp//kotlin:defs.bzl", "kmp_compiler_plugin", "kmp_jvm_library")
 load("//bazel/rules/android:defs.bzl", "ANDROID_JAR", "android_benchmark_apk")
 load(":tests.bzl", "android_test_suite")
 
@@ -25,12 +26,49 @@ kmp_jvm_library(
     deps = [":tags"],
 )
 
+kmp_compiler_plugin(
+    name = "serialization",
+    id = "org.jetbrains.kotlinx.serialization",
+    inputs = ["stability.conf"],
+    jvm_jars = ["@kotlin_compiler//:lib/kotlinx-serialization-compiler-plugin.jar"],
+)
+
+kmp_jvm_library(
+    name = "profile",
+    testonly = True,
+    srcs = {"SmokeTest.kt": "androidMain"},
+    android_jar = ANDROID_JAR,
+    fragments = ["androidMain"],
+    module_name = "fixture.profile",
+    plugins = [":serialization"],
+    tags = ["full-classpath"],
+    deps = [":tags"],
+)
+
+# Flag files treat local labels starting with // as comments when passed alone.
+genrule(
+    name = "archive",
+    srcs = ["LibraryManifest.xml", "strings.xml"],
+    outs = ["fixture.aar"],
+    cmd = """
+        zipper=$(execpath @bazel_tools//tools/zip:zipper)
+        $$zipper c $@.jar META-INF/fixture.xml=$(location strings.xml)
+        $$zipper c $@ AndroidManifest.xml=$(location LibraryManifest.xml) res/values/strings.xml=$(location strings.xml) classes.jar=$@.jar
+    """,
+    tools = ["@bazel_tools//tools/zip:zipper"],
+)
+
+aar_import(
+    name = "resources",
+    aar = ":archive",
+)
+
 android_benchmark_apk(
     name = "benchmark",
     srcs = ["SmokeTest.kt"],
     custom_package = "fixture.benchmark",
     manifest = "AndroidManifest.xml",
-    deps = [":tags"],
+    deps = [":resources", ":tags"],
 )
 
 build_test(

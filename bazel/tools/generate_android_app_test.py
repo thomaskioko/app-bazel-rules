@@ -95,6 +95,10 @@ class AndroidAppTest(unittest.TestCase):
         files = generator.outputs(self.root, self.model)
         self.assertIn('glob(["java/**/*.kt", "kotlin/**/*.kt"])', files[Path("example/src/main/BUILD.bazel")])
         self.assertIn('inputs = ["//:compose-stability.conf"]', files[generator.APP / "BUILD.bazel"])
+        build = files[generator.APP / "BUILD.bazel"]
+        self.assertIn('load("@app_bazel_rules//bazel/rules/kmp:defs.bzl", "LANGUAGE_VERSION")', build)
+        self.assertIn('load("@app_bazel_rules//bazel/rules/android:defs.bzl", "ANDROID_JAR")', build)
+        self.assertNotIn("compiler-inputs.patch", build)
         self.assertIn('":compose"', files[generator.APP / "BUILD.bazel"])
         self.assertEqual(files, generator.outputs(self.root, self.model))
         (main / "Other.java").touch()
@@ -214,6 +218,7 @@ class AndroidAppTest(unittest.TestCase):
         build = generator.outputs(self.root, self.model)[generator.APP / "BUILD.bazel"]
         self.assertIn("--android-namespace sample.android", build)
         self.assertIn('"commonMain": [":text_moko_common.srcjar"]', build)
+        self.assertIn('tools = ["@app_bazel_rules//bazel/rules/codegen/moko:generator"]', build)
         self.assertIn('"androidMain": [":text_moko_android.srcjar"]', build)
         self.assertIn('":text_moko/res/values/multiplatform_strings.xml"', build)
         self.assertIn('":text_moko/res/values-fr/multiplatform_plurals.xml"', build)

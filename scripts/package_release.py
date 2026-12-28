@@ -2,9 +2,11 @@
 """Build an archive, a checksum and GitHub notes from the reviewed commit."""
 
 import argparse
+import base64
 import hashlib
 import re
 import subprocess
+import tarfile
 from pathlib import Path
 
 REPOSITORY = "https://github.com/thomaskioko/app-bazel-rules"
@@ -35,6 +37,28 @@ archive_override(
 )'''
 
 
+def android_overrides(archive, tag, local=None):
+    """Replace local patch labels with verified URLs for consumers."""
+    prefix = "app_bazel_rules-" + tag[1:] + "/bazel/android/"
+    with tarfile.open(archive) as files:
+        fragment = files.extractfile(prefix + "overrides.MODULE.bazel").read().decode()
+        for name in ("compiler-inputs.patch", "worker-tools.patch"):
+            label = f'patches = ["//bazel/android:{name}"]'
+            if fragment.count(label) != 1:
+                raise ValueError(f"Expected one override for {name}")
+            content = files.extractfile(prefix + name).read()
+            integrity = "sha256-" + base64.b64encode(hashlib.sha256(content).digest()).decode()
+            if local is None:
+                url = f"https://raw.githubusercontent.com/thomaskioko/app-bazel-rules/{tag}/bazel/android/{name}"
+            else:
+                # Test the packaged bytes before the tag exists.
+                path = local / name
+                path.write_bytes(content)
+                url = path.resolve().as_uri()
+            fragment = fragment.replace(label, f'remote_patches = {{\n        "{url}": "{integrity}",\n    }}')
+    return fragment
+
+
 def package(destination, tag=None):
     changelog = subprocess.check_output(["git", "show", "HEAD:CHANGELOG.md"], text=True)
     version, description = release_entry(changelog, tag)
@@ -56,6 +80,16 @@ Use the following pin in your root `MODULE.bazel`. Keep the Kotlin compiler and
 
 ```starlark
 {pin(version, digest)}
+```
+
+## Android profile builds
+
+In the root `MODULE.bazel`, replace the existing overrides for `rules_kmp` and
+`rules_android` with the following. Keep the `bazel_dep` declarations and the
+`kotlin.release` configuration. Regenerate the Android targets after upgrading.
+
+```starlark
+{android_overrides(archive, version).rstrip()}
 ```
 
 [Changelog]({REPOSITORY}/blob/{version}/CHANGELOG.md)

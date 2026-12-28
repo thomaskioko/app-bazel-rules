@@ -50,6 +50,7 @@ class GenerateAndroidBenchmarkTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         build = self.build.read_text()
         self.assertIn("android_benchmark_apk(", build)
+        self.assertIn('load("@app_bazel_rules//bazel/rules/android:defs.bzl", "android_benchmark_apk")', build)
         self.assertIn('custom_package = "com.example.benchmark"', build)
         self.assertIn("min_sdk = 30", build)
         self.assertIn("target_sdk = 36", build)
