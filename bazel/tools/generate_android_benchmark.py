@@ -45,7 +45,7 @@ def outputs(model, project):
         raise ValueError("Mismatched benchmark artifacts: %s" % sorted(required ^ graph.keys()))
     lines = [
         "# " + HEADER,
-        'load("//bazel/rules/android:defs.bzl", "android_benchmark_apk")',
+        'load("@app_bazel_rules//bazel/rules/android:defs.bzl", "android_benchmark_apk")',
         "",
         "android_benchmark_apk(",
         '    name = "benchmark",',

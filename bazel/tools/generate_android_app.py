@@ -308,7 +308,7 @@ def moko_generator(root, path, module, srcjars):
     resources = [name + "/res/" + file for file in moko_resources(root, module)]
     srcjars.setdefault("commonMain", []).append(":" + common)
     srcjars.setdefault("androidMain", []).append(":" + android)
-    tool = "//bazel/rules/codegen/moko:generator"
+    tool = "@app_bazel_rules//bazel/rules/codegen/moko:generator"
     directory = module["dir"]
     options = {
         "package": settings["package_name"], "class-name": settings["class_name"],
@@ -367,10 +367,10 @@ def outputs(root, model):
         HEADER,
         'load("@rules_android//android:rules.bzl", "android_binary")',
         'load("@rules_kmp//kotlin:defs.bzl", "android_options", "kmp_compiler_plugin", "kmp_conventions", "kmp_ksp", "kmp_library")',
-        'load("//bazel/rules/android:defs.bzl", "ANDROID_JAR")',
-        'load("//bazel/rules/kmp:conventions.bzl", "LANGUAGE_VERSION")',
+        'load("@app_bazel_rules//bazel/rules/android:defs.bzl", "ANDROID_JAR")',
+        'load("@app_bazel_rules//bazel/rules/kmp:defs.bzl", "LANGUAGE_VERSION")',
         "",
-        'exports_files(["compiler-inputs.patch", "maven_lock.json"])',
+        'exports_files(["maven_lock.json"])',
         "",
         '_CONVENTIONS = kmp_conventions(android_jar = ANDROID_JAR)',
         "",

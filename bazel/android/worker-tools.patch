@@ -1,0 +1,85 @@
+diff --git rules/java.bzl rules/java.bzl
+--- rules/java.bzl
++++ rules/java.bzl
+@@ -493,3 +493,5 @@
+     if supports_workers:
++        if not args.get("tools"):
++            args["tools"] = [jar]
+         execution_requirements["worker-key-mnemonic"] = mnemonic
+         execution_requirements["supports-workers"] = "1"
+diff --git rules/aar_import/impl.bzl rules/aar_import/impl.bzl
+--- rules/aar_import/impl.bzl
++++ rules/aar_import/impl.bzl
+@@ -98,1 +98,11 @@
++# All four AAR tools use json_worker_wrapper and accept Abseil flag files
++# when the worker strategy is unavailable.
++_AAR_WORKER = {"supports-workers": "1", "requires-worker-protocol": "json"}
++
++def _extractor_args(ctx):
++    args = ctx.actions.args()
++    args.set_param_file_format("multiline")
++    args.use_param_file("--flagfile=%s", use_always = True)
++    return args
++
+ def _extract_resources(
+@@ -103,3 +113,3 @@
+         aar_resources_extractor_tool):
+-    args = ctx.actions.args()
++    args = _extractor_args(ctx)
+     args.add("--input_aar", aar)
+@@ -112,2 +122,3 @@
+         outputs = [out_resources_dir, out_assets_dir],
++        execution_requirements = _AAR_WORKER,
+         mnemonic = "AarResourcesExtractor",
+@@ -123,3 +134,3 @@
+         aar_native_libs_zip_creator_tool):
+-    args = ctx.actions.args()
++    args = _extractor_args(ctx)
+     args.add("--input_aar", aar)
+@@ -132,2 +143,3 @@
+         outputs = [output_zip],
++        execution_requirements = _AAR_WORKER,
+         mnemonic = "AarNativeLibsFilter",
+@@ -193,7 +205,8 @@
+         aar_embedded_jars_extractor_tool):
+-    args = ctx.actions.args()
++    args = _extractor_args(ctx)
+     args.add("--input_aar", aar)
+     args.add("--output_dir", out_jars_tree_artifact.path)
+-    args.add("--build_target", ctx.label)
++    # Abseil treats a flag-file line starting with // as a comment.
++    args.add(ctx.label, format = "--build_target=%s")
+     args.add("--output_singlejar_param_file", out_jars_params_file)
+     ctx.actions.run(
+@@ -203,2 +216,3 @@
+         outputs = [out_jars_tree_artifact, out_jars_params_file],
++        execution_requirements = _AAR_WORKER,
+         mnemonic = "AarEmbeddedJarsExtractor",
+@@ -448,3 +462,3 @@
+         extract_r8_rules = False):
+-    args = ctx.actions.args()
++    args = _extractor_args(ctx)
+     args.add("--input_aar", aar)
+@@ -458,2 +472,3 @@
+         outputs = [out_proguard],
++        execution_requirements = _AAR_WORKER,
+         mnemonic = "AarEmbeddedProguardExtractor",
+diff --git tools/android/json_worker_wrapper.py tools/android/json_worker_wrapper.py
+--- tools/android/json_worker_wrapper.py
++++ tools/android/json_worker_wrapper.py
+@@ -32,5 +32,3 @@
+       sys.exit(1)
+-    while True:
+-      # parse work requests from stdin
+-      request_str = sys.stdin.readline()
++    for request_str in sys.stdin:
+       work_request = json.loads(request_str)
+@@ -38,2 +36,3 @@
+       args = [sys.argv[0]] + work_request["arguments"]
++      flags.unparse_flags()
+       flags(args)
+@@ -57,3 +56,3 @@
+   main(args)
+-  sys.stdout.write(json.dumps(response))
++  sys.stdout.write(json.dumps(response) + "\n")
+   sys.stdout.flush()

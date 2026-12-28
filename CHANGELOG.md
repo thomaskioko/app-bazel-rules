@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.0.3
+
+### Upgrade
+
+- Android profile builds can use the two archive overrides in the release notes. Replace the existing Kotlin fork and Android overrides, regenerate the Kotlin and Android targets, then remove local patches and Android forwarding labels. [#8](https://github.com/thomaskioko/app-bazel-rules/pull/8)
+
+### Fixed
+
+- Reuse resource processors and AAR extractors between Android actions. Standalone extraction still works when workers are disabled.
+- Pass Compose stability files to the compiler and preserve the full dependency jars for applications using Metro.
+
 ## v0.0.2
 
 ### Added

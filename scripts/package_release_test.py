@@ -1,6 +1,11 @@
+import base64
+import hashlib
+import tarfile
+import tempfile
 import unittest
+from pathlib import Path
 
-from package_release import pin, release_entry
+from package_release import android_overrides, pin, release_entry
 
 
 class ReleaseTest(unittest.TestCase):
@@ -22,6 +27,25 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("/download/v0.0.1/app_bazel_rules-0.0.1.tar.gz", result)
         self.assertIn('strip_prefix = "app_bazel_rules-0.0.1"', result)
         self.assertIn('sha256 = "' + "a" * 64 + '"', result)
+
+    def test_android_patch_urls_and_checksums_come_from_the_release_archive(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            archive = root / "rules.tar.gz"
+            android = Path("bazel/android")
+            with tarfile.open(archive, "w:gz") as files:
+                for name in ["overrides.MODULE.bazel", "compiler-inputs.patch", "worker-tools.patch"]:
+                    files.add(android / name, "app_bazel_rules-0.0.3/bazel/android/" + name)
+            public = android_overrides(archive, "v0.0.3")
+            local = android_overrides(archive, "v0.0.3", local=root)
+            for name in ["compiler-inputs.patch", "worker-tools.patch"]:
+                checksum = base64.b64encode(hashlib.sha256((android / name).read_bytes()).digest()).decode()
+                url = f"https://raw.githubusercontent.com/thomaskioko/app-bazel-rules/v0.0.3/bazel/android/{name}"
+                self.assertIn(f'"{url}": "sha256-{checksum}"', public)
+                self.assertIn((root / name).resolve().as_uri(), local)
+                self.assertEqual((root / name).read_bytes(), (android / name).read_bytes())
+            self.assertNotIn("file://", public)
+            self.assertNotIn("//bazel/android:", public)
 
 
 if __name__ == "__main__":

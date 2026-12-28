@@ -104,10 +104,18 @@ Use `android_maven = use_repo_rule("@app_bazel_rules//bazel/tools:android_maven.
 in the root. Pass the benchmark and application locks separately to `android_maven`
 as `@android_maven` and `@android_app_maven`. The app owns both classpaths.
 
-For the generators, forward the Android symbols at `//bazel/rules/android:defs.bzl`.
-Forward `LANGUAGE_VERSION` from the shared KMP `defs.bzl` at
-`//bazel/rules/kmp:conventions.bzl` and alias `//bazel/rules/codegen/moko:generator`
-to the target of the same name in `@app_bazel_rules`.
+The generated Android targets load the Android rules, Kotlin language level and
+Moko generator directly from `@app_bazel_rules`. Use the module name shown in the
+release notes. Regenerate the app, benchmark and shared Kotlin files before removing
+the Android forwarding labels from a v0.0.2 checkout.
+
+For Android profiles, copy the two archive overrides from the release notes into
+the root `MODULE.bazel`. Replace the existing Kotlin fork override and any Android
+rules override. Bazel accepts local patch labels only from the root, so each release
+provides pinned patch URLs and checksums. This enables Compose file inputs, the
+app's full Metro classpath and workers for resource processing and AAR extraction.
+Keep `bazel_dep`, the compiler checksums and SDK configuration in the app.
+
 Add an `android` object to `bazel/app.json` and list the test-tags project in
 `root_projects` so the Kotlin generator produces its Android library.
 
@@ -140,5 +148,5 @@ python3 "$RULES/bazel/tools/check_android_codegen.py" --generate
 
 The full profile app is an integration target for consumers following this layout.
 The consumer owns `version.txt`, `compose-stability.conf`, its profile manifest and
-BuildConfig, and the Kotlin fork patch for Compose compiler inputs and Metro classpaths.
-The standalone instrumentation fixture works without that patch.
+BuildConfig. The archive test checks plugin inputs and dependency jars, then
+builds an instrumentation APK with a local AAR through the worker strategy.
